@@ -1482,7 +1482,13 @@ export class NotificationsService {
               lte: horizon7Days,
             },
           },
-          include: { party: true },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            balanceAmount: true,
+            dueDate: true,
+            party: { select: { name: true } },
+          },
         });
 
         for (const inv of salesInvoices) {
@@ -1578,7 +1584,13 @@ export class NotificationsService {
               lte: horizon7Days,
             },
           },
-          include: { party: true },
+          select: {
+            id: true,
+            vendorInvoiceNumber: true,
+            balanceAmount: true,
+            dueDate: true,
+            party: { select: { name: true } },
+          },
         });
 
         for (const bill of purchaseInvoices) {

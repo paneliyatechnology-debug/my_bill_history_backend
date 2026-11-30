@@ -520,7 +520,17 @@ export class AuditService {
         tx.auditLog.count({ where }),
         tx.auditLog.findMany({
           where,
-          include: {
+          select: {
+            id: true,
+            createdAt: true,
+            userId: true,
+            action: true,
+            entityName: true,
+            entityId: true,
+            previousState: true,
+            newState: true,
+            ipAddress: true,
+            userAgent: true,
             user: {
               select: { id: true, fullName: true, phone: true, role: true, email: true },
             },

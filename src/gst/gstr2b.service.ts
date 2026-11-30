@@ -357,11 +357,30 @@ export class Gstr2bService {
 
     const purchases = await tx.purchaseInvoice.findMany({
       where: { companyId: tenant.companyId },
-      include: { party: true },
+      select: {
+        id: true,
+        vendorInvoiceNumber: true,
+        invoiceDate: true,
+        taxableAmount: true,
+        cgstAmount: true,
+        sgstAmount: true,
+        igstAmount: true,
+        cessAmount: true,
+        party: { select: { gstin: true } },
+      },
     });
     const returns = await tx.purchaseReturn.findMany({
       where: { companyId: tenant.companyId },
-      include: { party: true },
+      select: {
+        id: true,
+        returnNumber: true,
+        returnDate: true,
+        taxableAmount: true,
+        cgstAmount: true,
+        sgstAmount: true,
+        igstAmount: true,
+        party: { select: { gstin: true } },
+      },
     });
     const inPeriod = (value: Date) => {
       const day = isoDate(value);

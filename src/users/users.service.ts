@@ -241,13 +241,43 @@ export class UsersService {
     const handler = async (tx: any) => {
       const user = await tx.user.findFirst({
         where: { id: userId, organizationId: ctx.organizationId },
-        include: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          username: true,
+          role: true,
+          customRoleId: true,
+          isActive: true,
+          dataScope: true,
+          maxInvoiceAmount: true,
+          maxDiscountPercent: true,
+          canOverridePrice: true,
+          joiningDate: true,
+          lastLoginAt: true,
+          sessionVersion: true,
+          createdAt: true,
           customRole: {
-            include: { permissions: true },
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              permissions: {
+                select: { module: true, action: true, allowed: true },
+              },
+            },
           },
-          userPermissions: true,
+          userPermissions: {
+            select: { module: true, action: true, allowed: true },
+          },
           branchAssignments: {
-            include: { branch: true },
+            select: {
+              isDefault: true,
+              branch: {
+                select: { id: true, name: true, code: true },
+              },
+            },
           },
         },
       });

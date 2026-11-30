@@ -586,7 +586,6 @@ export class VouchersService {
             sourceEntityId: v.sourceEntityId ?? null,
             financialYear: v.financialYear ?? null,
             journalEntries: entries,
-            lines: entries,
           };
         }),
         total,

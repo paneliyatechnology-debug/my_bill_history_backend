@@ -111,6 +111,7 @@ export class BankAccountsController {
     return await this.prisma.executeInTenantContext(tenant, async (tx) => {
       const account = await tx.ledgerAccount.findFirst({
         where: { id, companyId: tenant.companyId },
+        select: { id: true, name: true, currentBalance: true },
       });
       if (!account) {
         return { account: null, entries: [], summary: { bookBalance: 0, reconciledBalance: 0, unreconciledAmount: 0 } };
@@ -144,6 +145,7 @@ export class BankAccountsController {
               entityName: "BankReconciliation",
               entityId: { in: entryIds },
             },
+            select: { entityId: true, newState: true },
             orderBy: { createdAt: "desc" },
           })
         : [];
