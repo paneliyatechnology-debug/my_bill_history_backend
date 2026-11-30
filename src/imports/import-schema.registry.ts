@@ -178,9 +178,12 @@ export class ImportSchemaRegistry {
         labelGujarati: "ઉધાર મર્યાદા (₹)",
         required: false,
         type: "number",
-        synonyms: ["credit limit", "limit", "ઉધાર મર્યાદા"],
-        description: "Maximum allowable outstanding credit balance in INR.",
-        descriptionGujarati: "મહત્તમ ઉધાર મર્યાદા.",
+        synonyms: [
+          "credit limit", "credit_limit", "creditlimit", "credit limit inr",
+          "max credit", "limit", "ઉધાર મર્યાદા", "ક્રેડિટ લિમિટ"
+        ],
+        description: "Maximum allowable outstanding credit balance in INR (0 = No Limit).",
+        descriptionGujarati: "મહત્તમ ઉધાર મર્યાદા (0 = કોઈ મર્યાદા નહીં).",
         sampleValue: 100000,
       },
       {

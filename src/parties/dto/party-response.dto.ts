@@ -11,6 +11,8 @@ export interface PartyListItemDto {
   stateCode: string | null;
   isActive: boolean;
   billingAddress: any;
+  creditLimit: number;
+  creditDays: number;
   balance: number;
   returnableInvoicesCount?: number;
 }
@@ -55,6 +57,8 @@ export function mapPartyListItem(
     stateCode: p.stateCode ?? null,
     isActive: Boolean(p.isActive),
     billingAddress: p.billingAddress ?? null,
+    creditLimit: toNumber(p.creditLimit),
+    creditDays: toNumber(p.creditDays),
     balance,
     ...(returnableInvoicesCount !== undefined
       ? { returnableInvoicesCount }

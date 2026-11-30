@@ -373,6 +373,8 @@ export class PartiesService {
             gstin: true,
             gstType: true,
             stateCode: true,
+            creditLimit: true,
+            creditDays: true,
             isActive: true,
             billingAddress: true,
             salesInvoices: salesInvoicesInclude,

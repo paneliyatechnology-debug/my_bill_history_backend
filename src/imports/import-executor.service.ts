@@ -329,7 +329,11 @@ export class ImportExecutorService {
       state: INDIAN_STATES[stateCode]?.name || "Gujarat",
     };
 
-    const creditLimit = new Prisma.Decimal(this.fileParser.parseNumberValue(d.creditLimit, 0));
+    const hasCreditLimit = d.creditLimit !== undefined && d.creditLimit !== null && String(d.creditLimit).trim() !== "";
+    const creditLimit = new Prisma.Decimal(
+      Math.max(0, this.fileParser.parseNumberValue(d.creditLimit, 0)),
+    );
+    const hasCreditDays = d.creditDays !== undefined && d.creditDays !== null && String(d.creditDays).trim() !== "";
     const creditDays = Math.max(0, Math.floor(this.fileParser.parseNumberValue(d.creditDays, 0)));
 
     if (preview.action === "UPDATE" && preview.matchedExistingId) {
@@ -343,8 +347,8 @@ export class ImportExecutorService {
           gstType,
           stateCode,
           billingAddress,
-          creditLimit,
-          creditDays,
+          ...(hasCreditLimit ? { creditLimit } : {}),
+          ...(hasCreditDays ? { creditDays } : {}),
           email: d.email ? String(d.email).trim() : undefined,
           contactPerson: d.contactPerson ? String(d.contactPerson).trim() : undefined,
         },
