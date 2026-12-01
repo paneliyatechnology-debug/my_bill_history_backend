@@ -182,6 +182,10 @@ model Company {
   allowNegativeStock       Boolean                  @default(false) @map("allow_negative_stock")
   inventoryCostingMethod   ValuationMethod          @default(FIFO) @map("inventory_costing_method")
   inventoryIntegrationMode InventoryIntegrationMode @default(PERIODIC_TRADING) @map("inventory_integration_mode")
+  periodLockDate           DateTime?                @map("period_lock_date") @db.Date
+  periodLockReason         String?                  @map("period_lock_reason") @db.VarChar(255)
+  periodLockedById         String?                  @map("period_locked_by_id") @db.Uuid
+  periodLockedAt           DateTime?                @map("period_locked_at")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1061,6 +1065,9 @@ model SalesInvoice {
 
   termsAndConditions        String?        @map("terms_and_conditions") @db.Text
   notes                     String?        @db.Text
+  currencyCode              String         @default("INR") @map("currency_code") @db.VarChar(10)
+  exchangeRate              Decimal        @default(1.000000) @map("exchange_rate") @db.Decimal(15, 6)
+  foreignGrandTotal         Decimal?       @map("foreign_grand_total") @db.Decimal(15, 2)
   clientOfflineUuid         String?        @unique @map("client_offline_uuid") @db.VarChar(100)
   provisionalCostReconciled Boolean        @default(true) @map("provisional_cost_reconciled")
   convertedInvoiceId        String?        @unique @map("converted_invoice_id") @db.Uuid
@@ -1250,6 +1257,10 @@ model PurchaseInvoice {
   notes               String?   @db.Text
   termsAndConditions  String?   @map("terms_and_conditions") @db.Text
   itcEligibility      String    @default("INPUT") @map("itc_eligibility") @db.VarChar(20)
+  isImport            Boolean   @default(false) @map("is_import")
+  currencyCode        String    @default("INR") @map("currency_code") @db.VarChar(10)
+  exchangeRate        Decimal   @default(1.000000) @map("exchange_rate") @db.Decimal(15, 6)
+  foreignGrandTotal   Decimal?  @map("foreign_grand_total") @db.Decimal(15, 2)
   createdAt           DateTime  @default(now()) @map("created_at")
 
   company               Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
