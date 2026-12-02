@@ -1381,6 +1381,9 @@ model PurchaseReturn {
   utgstAmount       Decimal  @default(0.00) @map("utgst_amount") @db.Decimal(15, 2)
   igstAmount        Decimal  @default(0.00) @map("igst_amount") @db.Decimal(15, 2)
   grandTotal        Decimal  @map("grand_total") @db.Decimal(15, 2)
+  paidAmount        Decimal  @default(0.00) @map("paid_amount") @db.Decimal(15, 2)
+  balanceAmount     Decimal  @default(0.00) @map("balance_amount") @db.Decimal(15, 2)
+  paymentMode       String?  @map("payment_mode") @db.VarChar(30)
   createdAt         DateTime @default(now()) @map("created_at")
 
   company               Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)

@@ -4924,8 +4924,18 @@ export class InvoicesService {
       let remainingCredit = grandTotal;
 
       if (settlementMode === "REFUND_CASH" || settlementMode === "REFUND_BANK") {
-        refundAmount = grandTotal;
-        remainingCredit = new Decimal(0);
+        const requestedRefund = Number(
+          (dto as any).refundAmount ??
+            (dto as any).amountPaid ??
+            (dto as any).paidAmount ??
+            grandTotal.toNumber(),
+        );
+        const clampedRefund = Math.min(
+          grandTotal.toNumber(),
+          Math.max(0, Number.isFinite(requestedRefund) ? requestedRefund : grandTotal.toNumber()),
+        );
+        refundAmount = toDecimal(clampedRefund);
+        remainingCredit = grandTotal.minus(refundAmount);
       } else if (settlementMode === "ADJUST_OUTSTANDING") {
         allocatedAmount = grandTotal;
         remainingCredit = new Decimal(0);

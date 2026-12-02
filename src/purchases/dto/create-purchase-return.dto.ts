@@ -9,5 +9,9 @@ export interface CreatePurchaseReturnDto {
   reason?: string;
   reasonGujarati?: string;
   warehouseId?: string;
+  amountReceived?: number | string;
+  paidAmount?: number | string;
+  paymentMode?: string;
+  paidFromAccountId?: string;
   items: CreatePurchaseReturnItemDto[];
 }
