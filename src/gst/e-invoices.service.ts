@@ -555,7 +555,7 @@ export class EInvoicesService {
               },
             },
           },
-          orderBy: { invoiceDate: "desc" },
+          orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
         }),
         tx.gstApiAuditLog.findMany({
           where: {

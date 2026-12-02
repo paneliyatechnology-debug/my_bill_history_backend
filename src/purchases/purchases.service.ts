@@ -1347,7 +1347,7 @@ export class PurchasesService implements OnModuleInit {
           tx.purchaseInvoice.findMany({
             where,
             select: purchaseListSelect,
-            orderBy: { invoiceDate: "desc" },
+            orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
             take: (dto as any).availableForReturnOnly
               ? undefined
               : dto.limit
@@ -1368,7 +1368,7 @@ export class PurchasesService implements OnModuleInit {
             tx.purchaseInvoice.findMany({
               where,
               select: purchaseListSelect,
-              orderBy: { invoiceDate: "desc" },
+              orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
               take: (dto as any).availableForReturnOnly
                 ? undefined
                 : dto.limit
@@ -2480,7 +2480,7 @@ export class PurchasesService implements OnModuleInit {
             },
           },
         },
-        orderBy: { returnDate: "desc" },
+        orderBy: [{ returnDate: "desc" }, { createdAt: "desc" }],
       });
     });
   }
@@ -2591,7 +2591,7 @@ export class PurchasesService implements OnModuleInit {
               },
             },
           },
-          orderBy: { returnDate: "desc" },
+          orderBy: [{ returnDate: "desc" }, { createdAt: "desc" }],
           take: dto.limit ? Number(dto.limit) : 50,
           skip: dto.offset ? Number(dto.offset) : 0,
         }),
@@ -2602,6 +2602,7 @@ export class PurchasesService implements OnModuleInit {
         id: r.id,
         returnNumber: r.returnNumber,
         returnDate: r.returnDate,
+        createdAt: r.createdAt,
         ...(r.reason ? { reason: r.reason } : {}),
         taxableAmount: Number(r.taxableAmount || 0),
         grandTotal: Number(r.grandTotal || 0),

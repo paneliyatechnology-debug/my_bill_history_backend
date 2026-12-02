@@ -665,7 +665,7 @@ export class GstPortalService {
           ...(query.fromDate || query.toDate ? { invoiceDate } : {}),
         },
         include: { party: true, eInvoiceRecord: true, eWayBillRecord: true },
-        orderBy: { invoiceDate: "desc" },
+        orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
         take: 300,
       });
       return invoices.map((invoice) => ({
@@ -1410,7 +1410,7 @@ export class GstPortalService {
             include: { party: true, warehouse: { include: { branch: true } }, company: true },
           },
         },
-        orderBy: { ewbDate: "desc" },
+        orderBy: [{ ewbDate: "desc" }, { createdAt: "desc" }],
       });
 
       const now = new Date();

@@ -5584,7 +5584,7 @@ export class InvoicesService {
           },
           party: true,
         },
-        orderBy: { returnDate: "desc" },
+        orderBy: [{ returnDate: "desc" }, { createdAt: "desc" }],
       });
     });
   }
@@ -5682,7 +5682,7 @@ export class InvoicesService {
               select: { id: true, name: true },
             },
           },
-          orderBy: { returnDate: "desc" },
+          orderBy: [{ returnDate: "desc" }, { createdAt: "desc" }],
           take: limit,
           skip: offset,
         }),
