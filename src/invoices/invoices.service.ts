@@ -549,6 +549,23 @@ export class InvoicesService {
             taxCalc.grandTotal,
           );
         } else if (
+          isDraft &&
+          dto.receivedAmount !== undefined &&
+          dto.receivedAmount !== null
+        ) {
+          const recAmt = Number(dto.receivedAmount);
+          if (!Number.isFinite(recAmt) || recAmt < 0) {
+            throw new BadRequestException(
+              "Received amount must be a non-negative number.",
+            );
+          }
+          if (toMoney(recAmt).greaterThan(taxCalc.grandTotal)) {
+            throw new BadRequestException(
+              `Received amount (₹${recAmt}) cannot exceed invoice grand total (₹${taxCalc.grandTotal.toFixed(2)}).`,
+            );
+          }
+        } else if (
+          !isDraft &&
           paymentMode !== PaymentMode.UNPAID_CREDIT &&
           dto.receivedAmount !== undefined &&
           dto.receivedAmount !== null
@@ -567,10 +584,26 @@ export class InvoicesService {
         }
 
         const isUnpaidCredit = paymentMode === PaymentMode.UNPAID_CREDIT;
-        const paidAmount =
-          isDraft || isUnpaidCredit ? 0 : taxCalc.grandTotal.toNumber();
-        const balanceAmount =
-          isDraft || isUnpaidCredit ? taxCalc.grandTotal.toNumber() : 0;
+        const draftPaidAmount =
+          isDraft && dto.receivedAmount !== undefined && dto.receivedAmount !== null
+            ? Math.min(
+                taxCalc.grandTotal.toNumber(),
+                Math.max(0, toMoney(Number(dto.receivedAmount)).toNumber()),
+              )
+            : 0;
+        const paidAmount = isDraft
+          ? draftPaidAmount
+          : isUnpaidCredit
+            ? 0
+            : taxCalc.grandTotal.toNumber();
+        const balanceAmount = isDraft
+          ? Math.max(
+              0,
+              toMoney(taxCalc.grandTotal.toNumber() - draftPaidAmount).toNumber(),
+            )
+          : isUnpaidCredit
+            ? taxCalc.grandTotal.toNumber()
+            : 0;
         const status = isDraft
           ? InvoiceStatus.DRAFT
           : isUnpaidCredit
@@ -2028,10 +2061,49 @@ export class InvoicesService {
         })),
       );
 
-      const isUnpaidCredit = invoice.paymentMode === PaymentMode.UNPAID_CREDIT;
-      const paidAmount = isUnpaidCredit ? 0 : taxCalc.grandTotal.toNumber();
-      const balanceAmount = isUnpaidCredit ? taxCalc.grandTotal.toNumber() : 0;
-      const status = isUnpaidCredit ? InvoiceStatus.ISSUED : InvoiceStatus.PAID;
+      const existingDraftPaid = toMoney(invoice.paidAmount || 0);
+      const isPartiallyPaidDraft =
+        existingDraftPaid.greaterThan(0) &&
+        existingDraftPaid.lessThan(taxCalc.grandTotal);
+      const isFullyPaidDraft =
+        existingDraftPaid.greaterThanOrEqualTo(taxCalc.grandTotal) &&
+        taxCalc.grandTotal.greaterThan(0);
+
+      const isUnpaidCredit = isPartiallyPaidDraft
+        ? true
+        : isFullyPaidDraft
+          ? false
+          : invoice.paymentMode === PaymentMode.UNPAID_CREDIT;
+      const paidAmount = isPartiallyPaidDraft
+        ? existingDraftPaid.toNumber()
+        : isFullyPaidDraft
+          ? taxCalc.grandTotal.toNumber()
+          : isUnpaidCredit
+            ? 0
+            : taxCalc.grandTotal.toNumber();
+      const balanceAmount = isPartiallyPaidDraft
+        ? Math.max(0, taxCalc.grandTotal.minus(existingDraftPaid).toNumber())
+        : isFullyPaidDraft
+          ? 0
+          : isUnpaidCredit
+            ? taxCalc.grandTotal.toNumber()
+            : 0;
+      const status = isPartiallyPaidDraft
+        ? InvoiceStatus.PARTIALLY_PAID
+        : isFullyPaidDraft
+          ? InvoiceStatus.PAID
+          : isUnpaidCredit
+            ? InvoiceStatus.ISSUED
+            : InvoiceStatus.PAID;
+
+      const voucherPaymentModeOrIsCredit: PaymentMode | boolean =
+        isPartiallyPaidDraft
+          ? true
+          : isFullyPaidDraft && invoice.paymentMode === PaymentMode.UNPAID_CREDIT
+            ? PaymentMode.CASH
+            : isUnpaidCredit
+              ? true
+              : (invoice.paymentMode as PaymentMode) || PaymentMode.CASH;
 
       // Post Voucher
       const voucher = await this.postSalesInvoiceVoucher(
@@ -2042,9 +2114,112 @@ export class InvoicesService {
         invoice.party,
         fy.id,
         taxCalc,
-        isUnpaidCredit,
+        voucherPaymentModeOrIsCredit,
         invoice.invoiceDate,
       );
+
+      // If the draft already had a partial payment recorded, post the matching Receipt voucher & allocation
+      if (isPartiallyPaidDraft) {
+        const mode = this.normalizePaymentMode(
+          invoice.paymentMode,
+          PaymentMode.CASH,
+        );
+        const isBank = [
+          PaymentMode.BANK_TRANSFER,
+          PaymentMode.UPI_QR,
+          PaymentMode.CHEQUE,
+        ].includes(mode as any);
+        const accName = isBank ? "Bank Account" : "Cash Account";
+        let debitAccount = await tx.ledgerAccount.findFirst({
+          where: { companyId: tenant.companyId, name: accName },
+          include: { group: true },
+        });
+        if (!debitAccount) {
+          debitAccount = await this.findAccountByName(
+            tx,
+            tenant.companyId,
+            "Cash Account",
+          );
+        }
+        const partyLedgerAcc = await this.getOrCreatePartyLedgerAccount(
+          tx,
+          tenant,
+          invoice.party,
+        );
+        if (debitAccount && partyLedgerAcc) {
+          const receiptAmt = existingDraftPaid.toNumber();
+          const receiptLines = [
+            {
+              accountId: debitAccount.id,
+              debitAmount: receiptAmt,
+              creditAmount: 0,
+              lineNarration: `Receipt against #${legalInvoiceNumber}`,
+            },
+            {
+              accountId: partyLedgerAcc.id,
+              debitAmount: 0,
+              creditAmount: receiptAmt,
+              lineNarration: `Settlement for Bill #${legalInvoiceNumber}`,
+            },
+          ];
+          const receiptVoucher = await tx.voucher.create({
+            data: {
+              organizationId: tenant.organizationId,
+              companyId: tenant.companyId,
+              financialYearId: fy.id,
+              voucherType: "RECEIPT" as any,
+              voucherNumber: `REC/${legalInvoiceNumber}/${Date.now().toString(36).toUpperCase()}`,
+              voucherDate: invoice.invoiceDate,
+              referenceNo: legalInvoiceNumber,
+              narration: `Initial receipt against #${legalInvoiceNumber} from ${invoice.party.name}`,
+              narrationGujarati: `રસીદ બિલ નં. ${legalInvoiceNumber} - ${invoice.party.nameGujarati || invoice.party.name}`,
+              totalAmount: receiptAmt,
+              paymentMode: mode ? String(mode) : null,
+              isAutoGenerated: true,
+              isCancelled: false,
+              sourceDocument: "SALES_INVOICE",
+              sourceEntityId: invoice.id,
+            },
+          });
+          for (let idx = 0; idx < receiptLines.length; idx++) {
+            const vl = receiptLines[idx];
+            await tx.journalEntry.create({
+              data: {
+                voucherId: receiptVoucher.id,
+                accountId: vl.accountId,
+                debitAmount: vl.debitAmount,
+                creditAmount: vl.creditAmount,
+                lineNarration: vl.lineNarration,
+                sequenceOrder: idx + 1,
+              },
+            });
+            const acc = await tx.ledgerAccount.findUnique({
+              where: { id: vl.accountId },
+              include: { group: true },
+            });
+            if (acc) {
+              const newBal = applyTransactionToBalance(
+                acc.group.nature as any,
+                acc.currentBalance.toString(),
+                toMoney(vl.debitAmount),
+                toMoney(vl.creditAmount),
+              );
+              await tx.ledgerAccount.update({
+                where: { id: acc.id },
+                data: { currentBalance: newBal.toNumber() },
+              });
+            }
+          }
+          await tx.paymentAllocation.create({
+            data: {
+              voucherId: receiptVoucher.id,
+              invoiceId: invoice.id,
+              allocatedAmount: receiptAmt,
+              cashDiscount: 0,
+            },
+          });
+        }
+      }
 
       // Update invoice
       const updatedInvoice = await tx.salesInvoice.update({
@@ -6106,8 +6281,29 @@ export class InvoicesService {
       });
 
       const grandTotalNum = taxCalc.grandTotal.toNumber();
-      const currentPaid = Number(existing.paidAmount || 0);
-      const balanceAmount = Math.max(0, grandTotalNum - currentPaid);
+      let currentPaid = Number(existing.paidAmount || 0);
+      if (
+        existing.status === InvoiceStatus.DRAFT &&
+        (dto as any).receivedAmount !== undefined &&
+        (dto as any).receivedAmount !== null
+      ) {
+        const recAmt = Number((dto as any).receivedAmount);
+        if (!Number.isFinite(recAmt) || recAmt < 0) {
+          throw new BadRequestException(
+            "Received amount must be a non-negative number.",
+          );
+        }
+        if (toMoney(recAmt).greaterThan(taxCalc.grandTotal)) {
+          throw new BadRequestException(
+            `Received amount (₹${recAmt}) cannot exceed invoice grand total (₹${taxCalc.grandTotal.toFixed(2)}).`,
+          );
+        }
+        currentPaid = toMoney(recAmt).toNumber();
+      }
+      const balanceAmount = Math.max(
+        0,
+        toMoney(grandTotalNum - currentPaid).toNumber(),
+      );
       let updatedStatus = existing.status;
       if (existing.status !== "DRAFT") {
         if (balanceAmount === 0 && grandTotalNum > 0) {
@@ -6142,6 +6338,7 @@ export class InvoicesService {
           cessAmount: taxCalc.cessAmount.toNumber(),
           roundOff: taxCalc.roundOff.toNumber(),
           grandTotal: grandTotalNum,
+          paidAmount: currentPaid,
           balanceAmount,
           notes: dto.notes !== undefined ? dto.notes : existing.notes,
           termsAndConditions:
