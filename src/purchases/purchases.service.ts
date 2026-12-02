@@ -322,6 +322,14 @@ export class PurchasesService implements OnModuleInit {
         throw new BadRequestException(error instanceof Error ? error.message : "Purchase tax could not be classified.");
       }
       const placeOfSupply = supplyDecision.placeOfSupply;
+      const companyState = (company.stateCode || "24").trim();
+      const isInterStatePurchase = companyState !== placeOfSupply;
+      const effectiveTaxKind = isInterStatePurchase
+        ? "INTER_IGST"
+        : supplyDecision.taxKind === "INTRA_UTGST"
+          ? "INTRA_UTGST"
+          : "INTRA_SGST";
+      supplyDecision = { ...supplyDecision, taxKind: effectiveTaxKind };
 
       let sumTaxable = new Decimal(0);
       let sumCgst = new Decimal(0);
@@ -3572,6 +3580,8 @@ export class PurchasesService implements OnModuleInit {
       const rawGrand = sumTaxable.plus(sumCgst).plus(sumSgst).plus(sumIgst).plus(freightAmt);
       const roundedGrand = new Decimal(Math.round(rawGrand.toNumber()));
       const roundOff = roundedGrand.minus(rawGrand);
+      const existingPaidNum = Number(existing.paidAmount || 0);
+      const newBalanceAmount = Math.max(0, roundedGrand.minus(existingPaidNum).toNumber());
 
       // Update purchase invoice record
       const updated = await tx.purchaseInvoice.update({
@@ -3588,7 +3598,7 @@ export class PurchasesService implements OnModuleInit {
           igstAmount: sumIgst.toNumber(),
           roundOff: roundOff.toNumber(),
           grandTotal: roundedGrand.toNumber(),
-          balanceAmount: Math.max(0, roundedGrand.minus(existing.paidAmount.toString()).toNumber()),
+          balanceAmount: newBalanceAmount,
           notes: dto.notes !== undefined ? dto.notes : existing.notes,
           termsAndConditions: dto.termsAndConditions !== undefined ? dto.termsAndConditions : existing.termsAndConditions,
           shippingAddress: (() => {
