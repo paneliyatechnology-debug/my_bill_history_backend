@@ -1774,8 +1774,20 @@ export class ReportsService {
               voucherType: true,
               voucherDate: true,
               referenceNo: true,
+              paymentMode: true,
               narration: true,
               narrationGujarati: true,
+              journalEntries: {
+                select: {
+                  accountId: true,
+                  account: {
+                    select: {
+                      name: true,
+                      isBankLedger: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -1799,13 +1811,27 @@ export class ReportsService {
 
         runningBalance = runningBalance.plus(dr).minus(cr);
 
+        const bankEntry = e.voucher.journalEntries?.find(
+          (je) => je.accountId !== accountId && je.account?.isBankLedger,
+        );
+        const bankName = bankEntry?.account?.name?.trim();
+        let narration = e.lineNarration || e.voucher.narration || "";
+        if (
+          bankName &&
+          !narration.toLowerCase().includes(bankName.toLowerCase())
+        ) {
+          narration = narration
+            ? `${narration} (Bank: ${bankName})`
+            : `Bank: ${bankName}`;
+        }
+
         return {
           id: e.id,
           date: e.voucher.voucherDate.toISOString().split("T")[0],
           voucherNumber: e.voucher.voucherNumber,
           voucherType: e.voucher.voucherType,
           referenceNo: e.voucher.referenceNo,
-          narration: e.lineNarration || e.voucher.narration,
+          narration: narration || null,
           narrationGujarati: e.voucher.narrationGujarati,
           debit: dr.toFixed(2),
           credit: cr.toFixed(2),
