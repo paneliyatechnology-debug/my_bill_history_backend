@@ -471,8 +471,9 @@ export class ItemsService {
             retailPrice: true,
             purchaseRate: true,
             categoryId: true,
+            primaryUomId: true,
             primaryUom: {
-              select: { name: true, symbol: true },
+              select: { id: true, name: true, symbol: true },
             },
             purchaseInvoiceItems: {
               orderBy: { id: "desc" },

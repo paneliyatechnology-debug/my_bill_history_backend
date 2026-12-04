@@ -15,6 +15,8 @@ export interface ItemListDto {
   purchaseRate: number;
   currentStock: number;
   unit: string;
+  primaryUomId?: string | null;
+  primaryUom?: { id: string; name: string; symbol: string } | null;
   categoryId: string | null;
 }
 
@@ -72,6 +74,14 @@ export function mapItemListDto(
     purchaseRate: computed.purchasePrice,
     currentStock: computed.currentStock,
     unit: computed.unit,
+    primaryUomId: it.primaryUomId ?? it.primaryUom?.id ?? null,
+    primaryUom: it.primaryUom
+      ? {
+          id: it.primaryUom.id,
+          name: it.primaryUom.name,
+          symbol: it.primaryUom.symbol,
+        }
+      : null,
     categoryId: it.categoryId ?? null,
   };
 }
