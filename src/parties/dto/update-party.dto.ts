@@ -20,6 +20,8 @@ export interface UpdatePartyDto {
   defaultDiscount?: number;
   bankDetails?: BankDetailsDto;
   isActive?: boolean;
+  openingBalance?: number;
+  openingType?: "DR" | "CR";
 }
 
 export interface QueryPartiesDto {

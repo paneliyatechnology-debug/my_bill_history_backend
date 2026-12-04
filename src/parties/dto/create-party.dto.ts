@@ -35,4 +35,6 @@ export interface CreatePartyDto {
   interestRate?: number;
   defaultDiscount?: number;
   bankDetails?: BankDetailsDto;
+  openingBalance?: number;
+  openingType?: "DR" | "CR";
 }

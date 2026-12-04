@@ -190,6 +190,23 @@ export class PartiesService {
         },
       });
 
+      // 3b. Sync Opening Balance on Party LedgerAccount if provided
+      if (dto.openingBalance !== undefined) {
+        const opType: "DR" | "CR" =
+          dto.openingType === "CR" || dto.openingType === "DR"
+            ? dto.openingType
+            : partyType === PartyType.SUPPLIER
+              ? "CR"
+              : "DR";
+        await this.syncPartyOpeningBalance(
+          tx,
+          ctx,
+          party,
+          Math.max(0, Number(dto.openingBalance) || 0),
+          opType,
+        );
+      }
+
       // 4. Audit Log
       if (ctx.userId) {
         await this.audit.record({
@@ -377,6 +394,7 @@ export class PartiesService {
             creditDays: true,
             isActive: true,
             billingAddress: true,
+            ledgerAccount: { select: { openingBalance: true, openingType: true } },
             salesInvoices: salesInvoicesInclude,
             purchaseInvoices: purchaseInvoicesInclude,
           },
@@ -526,6 +544,7 @@ export class PartiesService {
           isActive: true,
           billingAddress: true,
           shippingAddress: true,
+          ledgerAccount: { select: { openingBalance: true, openingType: true } },
           salesInvoices: {
             where: {
               status: {
@@ -731,6 +750,26 @@ export class PartiesService {
           where: { companyId: ctx.companyId, partyId: id },
           data: { name: dto.name.trim() },
         });
+      }
+
+      // Sync opening balance on linked ledger account if provided
+      if (dto.openingBalance !== undefined || dto.openingType !== undefined) {
+        const existingAcc = await tx.ledgerAccount.findFirst({
+          where: { companyId: ctx.companyId, partyId: id },
+        });
+        const nextAmt =
+          dto.openingBalance !== undefined
+            ? Math.max(0, Number(dto.openingBalance) || 0)
+            : Number(existingAcc?.openingBalance || 0);
+        const nextType: "DR" | "CR" =
+          dto.openingType === "CR" || dto.openingType === "DR"
+            ? dto.openingType
+            : existingAcc?.openingType === "CR" || existingAcc?.openingType === "DR"
+              ? existingAcc.openingType
+              : updated.type === PartyType.SUPPLIER
+                ? "CR"
+                : "DR";
+        await this.syncPartyOpeningBalance(tx, ctx, updated, nextAmt, nextType);
       }
 
       if (ctx.userId) {
@@ -1753,6 +1792,70 @@ export class PartiesService {
       });
 
       return { success: true, message: "Appointment deleted successfully." };
+    });
+  }
+
+  private async syncPartyOpeningBalance(
+    tx: any,
+    ctx: TenantContext,
+    party: { id: string; name: string; nameGujarati?: string | null; type: string },
+    openingBalance: number,
+    openingType: "DR" | "CR",
+  ) {
+    let account = await tx.ledgerAccount.findFirst({
+      where: { companyId: ctx.companyId, partyId: party.id },
+    });
+
+    if (!account) {
+      if (openingBalance <= 0) return;
+      const isSupplier = party.type === "SUPPLIER";
+      const groupName = isSupplier ? "Sundry Creditors" : "Sundry Debtors";
+      const nature = isSupplier ? "LIABILITY" : "ASSET";
+      let group = await tx.ledgerGroup.findFirst({
+        where: { companyId: ctx.companyId, name: groupName },
+      });
+      if (!group) {
+        group = await tx.ledgerGroup.create({
+          data: {
+            organizationId: ctx.organizationId,
+            companyId: ctx.companyId,
+            name: groupName,
+            nameGujarati:
+              groupName === "Sundry Debtors" ? "ગ્રાહકો / દેવાદારો" : "પરચૂરણ લેણદારો",
+            nature,
+            isSystem: true,
+          },
+        });
+      }
+      account = await tx.ledgerAccount.create({
+        data: {
+          organizationId: ctx.organizationId,
+          companyId: ctx.companyId,
+          groupId: group.id,
+          name: party.name,
+          nameGujarati: party.nameGujarati || null,
+          isPartyLedger: true,
+          partyId: party.id,
+          openingBalance,
+          openingType,
+          currentBalance: openingType === "CR" ? -openingBalance : openingBalance,
+        },
+      });
+      return;
+    }
+
+    const oldSigned =
+      (account.openingType === "CR" ? -1 : 1) * Number(account.openingBalance || 0);
+    const newSigned = (openingType === "CR" ? -1 : 1) * openingBalance;
+    const delta = newSigned - oldSigned;
+
+    await tx.ledgerAccount.update({
+      where: { id: account.id },
+      data: {
+        openingBalance,
+        openingType,
+        currentBalance: Number(account.currentBalance || 0) + delta,
+      },
     });
   }
 }

@@ -1732,13 +1732,14 @@ export class ReportsService {
       const accountId = partyLedgerAccount.id;
 
       // 1. Calculate opening balance as of fromDate
-      // All valid journal entries before fromDate
+      // All valid (non-cancelled) journal entries before fromDate
       const priorEntries = await tx.journalEntry.findMany({
         where: {
           accountId,
           voucher: {
             companyId: tenant.companyId,
             voucherDate: { lt: fromDate },
+            isCancelled: false,
           },
         },
         select: {
@@ -1765,6 +1766,7 @@ export class ReportsService {
           voucher: {
             companyId: tenant.companyId,
             voucherDate: { gte: fromDate, lte: toDate },
+            isCancelled: false,
           },
         },
         include: {

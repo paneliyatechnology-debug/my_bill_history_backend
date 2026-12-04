@@ -14,6 +14,8 @@ export interface PartyListItemDto {
   creditLimit: number;
   creditDays: number;
   balance: number;
+  openingBalance: number;
+  openingType: "DR" | "CR";
   returnableInvoicesCount?: number;
 }
 
@@ -60,6 +62,13 @@ export function mapPartyListItem(
     creditLimit: toNumber(p.creditLimit),
     creditDays: toNumber(p.creditDays),
     balance,
+    openingBalance: toNumber(p.ledgerAccount?.openingBalance ?? 0),
+    openingType:
+      p.ledgerAccount?.openingType === "CR" || p.ledgerAccount?.openingType === "DR"
+        ? p.ledgerAccount.openingType
+        : p.type === "SUPPLIER"
+          ? "CR"
+          : "DR",
     ...(returnableInvoicesCount !== undefined
       ? { returnableInvoicesCount }
       : {}),
